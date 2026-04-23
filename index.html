@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checklist x5 — Tênis de Mesa Campinas</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#2c2c2a;min-height:100vh}
+  .top-bar{background:#0F6E56;padding:18px 20px 14px;position:sticky;top:0;z-index:10}
+  .top-bar h1{font-size:17px;font-weight:600;color:#fff;margin-bottom:2px}
+  .top-bar p{font-size:12px;color:#9FE1CB}
+  .prog-wrap{background:rgba(255,255,255,.2);border-radius:4px;height:5px;margin-top:10px;overflow:hidden}
+  .prog-bar{background:#fff;height:5px;border-radius:4px;transition:width .4s}
+  .stats{display:flex;gap:6px;margin-top:8px}
+  .stat{background:rgba(255,255,255,.15);border-radius:6px;padding:4px 10px;font-size:11px;color:#fff;font-weight:500}
+  .content{max-width:700px;margin:0 auto;padding:16px}
+  .phase-header{display:flex;align-items:center;gap:8px;margin:20px 0 8px}
+  .phase-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .phase-label{font-size:10px;font-weight:600;letter-spacing:.06em;color:#888780}
+  .phase-line{flex:1;height:0.5px;background:#D3D1C7}
+  .card{background:#fff;border:0.5px solid #D3D1C7;border-radius:12px;margin-bottom:8px;overflow:hidden}
+  .card-header{display:flex;align-items:flex-start;gap:10px;padding:13px 14px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+  .card-header:active{background:#f5f4f0}
+  .step-num{font-size:10px;font-weight:600;color:#B4B2A9;min-width:18px;padding-top:3px}
+  .circle{width:19px;height:19px;border-radius:50%;border:1.5px solid #D3D1C7;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;transition:all .2s}
+  .circle.done{background:#1D9E75;border-color:#1D9E75}
+  .circle svg{display:none;width:10px;height:10px}
+  .circle.done svg{display:block}
+  .card-body{flex:1}
+  .badge{display:inline-block;font-size:9.5px;font-weight:600;padding:2px 7px;border-radius:999px;margin-bottom:4px}
+  .b-fire{background:#FAECE7;color:#993C1D}
+  .b-fast{background:#FAEEDA;color:#854F0B}
+  .b-growth{background:#E1F5EE;color:#0F6E56}
+  .b-content{background:#E6F1FB;color:#185FA5}
+  .b-retain{background:#EEEDFE;color:#3C3489}
+  .card-title{font-size:14px;font-weight:600;color:#2c2c2a;line-height:1.35;margin-bottom:2px}
+  .card-sub{font-size:12px;color:#888780;line-height:1.5}
+  .chevron{margin-left:auto;font-size:10px;color:#B4B2A9;flex-shrink:0;padding-top:4px;transition:transform .2s}
+  .chevron.open{transform:rotate(180deg)}
+  .tasks{display:none;padding:0 14px 12px 52px;border-top:0.5px solid #f1efe8}
+  .tasks.open{display:block}
+  .task{display:flex;align-items:flex-start;gap:8px;padding:7px 0;cursor:pointer;border-bottom:0.5px solid #f1efe8;-webkit-tap-highlight-color:transparent}
+  .task:last-child{border-bottom:none}
+  .tbox{width:15px;height:15px;border-radius:3px;border:1.5px solid #D3D1C7;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+  .tbox.done{background:#1D9E75;border-color:#1D9E75}
+  .tbox.done::after{content:'';display:block;width:8px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+  .task-txt{font-size:12.5px;color:#5F5E5A;line-height:1.5;transition:color .15s}
+  .task-txt.done{text-decoration:line-through;color:#B4B2A9}
+  .who-badge{display:inline-block;font-size:10px;background:#f1efe8;color:#888780;border-radius:4px;padding:1px 5px;margin-left:4px;font-style:normal}
+  .syncing{position:fixed;bottom:12px;right:12px;background:#2c2c2a;color:#fff;font-size:11px;padding:6px 12px;border-radius:20px;opacity:0;transition:opacity .3s;pointer-events:none}
+  .syncing.show{opacity:1}
+  .footer{text-align:center;font-size:11px;color:#B4B2A9;padding:20px 0 30px}
+  .card.step-done .card-title{color:#B4B2A9}
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <h1>Checklist x5 — Tênis de Mesa Campinas</h1>
+  <p>Rua Benedicto de Campos, 437 · Jardim do Trevo · Clique para marcar</p>
+  <div class="prog-wrap"><div class="prog-bar" id="prog"></div></div>
+  <div class="stats">
+    <div class="stat" id="st-done">0 concluídos</div>
+    <div class="stat" id="st-total">0 tarefas</div>
+    <div class="stat" id="st-pct">0%</div>
+  </div>
+</div>
+
+<div class="content" id="root"></div>
+<div class="footer">Tênis de Mesa Campinas · atualizado em tempo real</div>
+<div class="syncing" id="sync">Salvando...</div>
+
+<script>
+const STORAGE_KEY = 'checklist_x5_tenis_campinas_v1';
+
+const phases = [
+  {label:'SEMANA 1 — AGORA, ANTES DE ABRIR', color:'#E24B4A', steps:[
+    {n:1, badge:'b-fire', bt:'Urgente', title:'Mobilizar professores nas redes sociais',
+     sub:'Custo zero. Alcance imediato. Público já quente.',
+     tasks:[
+       'Mandar mensagem individual para cada professor (não em grupo)',
+       'Pedir story com frase: "Ainda dá pra ser um dos primeiros 30 com 50% off"',
+       'Dar o link de matrícula pronto para colarem no bio',
+       'Combinar data-limite para o post (ex: próxima sexta)'
+     ]},
+    {n:2, badge:'b-fire', bt:'Urgente', title:'Vouchers para os 50 alunos atuais — Amigo = 5 aulas grátis',
+     sub:'Amigos de alunos = público mais quente que qualquer anúncio.',
+     tasks:[
+       'Imprimir 50 vouchers físicos (ou card digital no WhatsApp)',
+       'Texto: "Você ganhou 5 aulas gratuitas para um amigo. Válido 30 dias."',
+       'Entregar pessoalmente na aula — não por grupo',
+       'Dizer: "É só um, para seu melhor amigo — exclusivo para nossos alunos"'
+     ]},
+    {n:3, badge:'b-fire', bt:'Urgente', title:'Google Maps — atualizar e coletar avaliações',
+     sub:'Quem busca "tênis de mesa Campinas" precisa achar vocês primeiro.',
+     tasks:[
+       'Atualizar endereço: Rua Benedicto de Campos, 437',
+       'Adicionar fotos novas do espaço (mínimo 5 fotos)',
+       'Atualizar horários e número de telefone',
+       'Mandar link de avaliação individualmente para 15 alunos'
+     ]},
+  ]},
+  {label:'SEMANA 1-2 — TRÁFEGO E ALCANCE', color:'#BA7517', steps:[
+    {n:4, badge:'b-fast', bt:'Alto impacto', title:'Gravar 5 vídeos com hooks fortes para anúncios',
+     sub:'O hook decide 90% do resultado. Cada vídeo = um ângulo diferente.',
+     tasks:[
+       'Vídeo 1 — Curiosidade: "Você sabe por que tênis de mesa é melhor que academia?"',
+       'Vídeo 2 — Oferta: "Primeiros 30 alunos com 50% off. Ficam X vagas."',
+       'Vídeo 3 — Tour: bastidores do novo espaço com 7 mesas',
+       'Vídeo 4 — Depoimento: aluno real, 30 segundos, progresso visível',
+       'Vídeo 5 — CTA social: "Vem tomar um chá e jogar. Primeira aula por nossa conta."',
+       'Editar e publicar no Instagram / TikTok',
+       'Melhor vídeo → Meta Ads (raio 5 km, R$30/dia)'
+     ]},
+    {n:5, badge:'b-fast', bt:'Alto impacto', title:'Distribuir vouchers em escolas, academias e estúdios próximos',
+     sub:'Leve 10 vouchers para cada local. Peça para colocar no mural.',
+     tasks:[
+       'Escola Patacola — R. Ribeirão Bonito, 516 · tel: (19) 3272-3195',
+       'Centro Educacional Elienai — R. Sertãozinho, 44 · tel: (19) 3238-7538',
+       'Colégio Polícia Militar — R. São Luís do Paraitinga, 1302 · tel: (19) 3772-9900',
+       'E.E. Vitor Meirelles — R. Espírito Santo, 67 · tel: (19) 3272-0155',
+       'EMEF Geny Rodriguez — Av. das Amoreiras, 1430 · tel: (19) 3735-9015',
+       'Academias e estúdios de yoga do bairro',
+       'Centros de desenvolvimento infantil próximos',
+       'Condomínio Jardim do Lago — R. Abel Luiz Ferreira, 277 (portaria 24h)',
+       'Condomínio Edifício Ambiente — R. Prof. José de Toledo, 17'
+     ]},
+  ]},
+  {label:'SEMANA 3 — DIA DE ABERTURA', color:'#1D9E75', steps:[
+    {n:6, badge:'b-growth', bt:'Lançamento', title:'Evento de abertura: chá, torneio e matrícula no dia',
+     sub:'Um evento gera conteúdo, matrículas e boca a boca ao mesmo tempo.',
+     tasks:[
+       'Definir data e divulgar 2 semanas antes (Instagram + WhatsApp)',
+       'Preparar chá, bolo ou lanche leve — o "vem tomar um chá" é o diferencial',
+       'Organizar mini-torneio de 30 min com premiação simples',
+       'Ter planilha de cadastro: nome + WhatsApp de cada visitante',
+       'Gravar tudo: reels, stories, bastidores',
+       'Meta: 50-80 visitantes, 15-25 matrículas no dia'
+     ]},
+    {n:7, badge:'b-growth', bt:'Lançamento', title:'Voucher personalizado para cada novo aluno',
+     sub:'Transforma cada novo aluno em canal de aquisição automático.',
+     tasks:[
+       'Após a 1a aula: "Gostou? Temos uma tradição aqui..."',
+       'Entregar voucher com nome do aluno impresso',
+       'Texto: "[Nome] te convida para uma aula gratuita de tênis de mesa"',
+       'Explicar: "É um presente seu para um amigo — não é nosso, é seu"'
+     ]},
+  ]},
+  {label:'MÊS 1-2 — PARCERIAS ESTRATÉGICAS', color:'#185FA5', steps:[
+    {n:8, badge:'b-content', bt:'Parcerias', title:'Empresas: Bosch, Samsung, CPqD, Unicamp...',
+     sub:'Um torneio corporativo = 10-30 adultos novos. Horário vazio preenchido.',
+     tasks:[
+       'Mapear RHs no LinkedIn: buscar "RH Campinas" + nome da empresa',
+       'Mensagem: "Oferecemos torneio de ping pong para equipes. Primeiro demo grátis."',
+       'Proposta: 1h de mini-torneio para até 20 pessoas, sexta no almoço',
+       'Prioridade: CPqD, Unicamp, Bosch, Samsung, startups do Parque Tecnológico'
+     ]},
+    {n:9, badge:'b-content', bt:'Parcerias', title:'Micro-influenciadores locais (2k+ seguidores)',
+     sub:'Audiência local engajada vale mais que seguidor nacional.',
+     tasks:[
+       'Buscar no Instagram: #campinas + esporte / saúde / maternidade',
+       'Perfil ideal: pais ativos, personal trainers, professores, lifestyle Campinas',
+       'Proposta: "Vem com um amigo, filma, posta — ganhe 1 mês de aulas grátis"',
+       'Contato via DM, não email — resposta mais rápida',
+       'Meta: 5-8 criadores nos primeiros 2 meses'
+     ]},
+    {n:10, badge:'b-content', bt:'Institucional', title:'Contato com a Prefeitura de Campinas',
+     sub:'Apoio da prefeitura = credibilidade + divulgação sem custo.',
+     tasks:[
+       'Ligar para Secretaria de Esportes de Campinas',
+       'Proposta: mini-torneio aberto com apoio da prefeitura',
+       'Perguntar sobre programas de esporte escolar — pode virar parceria formal'
+     ]},
+  ]},
+  {label:'MÊS 1-3 — CONTEÚDO CONSTANTE', color:'#185FA5', steps:[
+    {n:11, badge:'b-content', bt:'Conteúdo', title:'Plano de conteúdo: 3 posts por semana',
+     sub:'Consistência bate qualidade. 3 posts/sem × 12 semanas = 36 vídeos.',
+     tasks:[
+       'Segunda: truque ou técnica (reels educativo — fácil de viralizar)',
+       'Quarta: história de aluno — progresso do mês, antes/depois',
+       'Sexta: fragmento de treino real — sem roteiro, só autenticidade',
+       'Filmar em lote: uma tarde por semana = material para 2-3 semanas',
+       'CTA fixo em todos: "Primeira aula por nossa conta — link na bio"'
+     ]},
+  ]},
+  {label:'MÊS 2-6 — RETENÇÃO E RECEITA', color:'#3C3489', steps:[
+    {n:12, badge:'b-retain', bt:'Retenção', title:'Sistema de níveis: Iniciante → Intermediário → Avançado',
+     sub:'Aluno que vê progresso não sai. Melhor antídoto para churn.',
+     tasks:[
+       'Definir critérios claros para cada nível (técnica, consistência, velocidade)',
+       'Criar certificado físico para entrega na passagem de nível',
+       'Fazer cerimônia simples na frente da turma — gera vídeo e orgulho',
+       'Anunciar no Instagram com foto do aluno (pedir permissão)'
+     ]},
+    {n:13, badge:'b-retain', bt:'Retenção', title:'Campeonato interno mensal',
+     sub:'Pais fotografam, compartilham e viram promotores orgânicos.',
+     tasks:[
+       'Definir último sábado do mês como dia do torneio',
+       'Prêmios simples: medalha, camiseta, voucher de desconto',
+       'Convidar pais para assistir — eles filmam e postam',
+       'Criar ranking permanente no mural do espaço'
+     ]},
+    {n:14, badge:'b-retain', bt:'Receita', title:'Pacotes 3/6/12 meses com desconto',
+     sub:'Pré-pagamento protege o caixa e reduz cancelamentos em 60-70%.',
+     tasks:[
+       'Pacotes: 3 meses = 10% off · 6 meses = 15% off · 12 meses = 20% off',
+       'Oferecer ativamente após o 1o mês de cada novo aluno',
+       'Frase: "Você já se adaptou bem — quer garantir seu espaço com desconto?"',
+       'Aceitar Pix, cartão e parcelamento'
+     ]},
+  ]},
+];
+
+let state = {};
+let syncTimeout = null;
+
+async function loadState() {
+  try {
+    const r = await fetch('https://kvdb.io/9hMSrwVsB7rPLjXmKpQN8e/' + STORAGE_KEY);
+    if (r.ok) { const d = await r.json(); state = d || {}; }
+  } catch(e) { state = {}; }
+}
+
+async function saveState() {
+  showSync(true);
+  try {
+    await fetch('https://kvdb.io/9hMSrwVsB7rPLjXmKpQN8e/' + STORAGE_KEY, {
+      method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state)
+    });
+  } catch(e) {}
+  showSync(false);
+}
+
+function showSync(on) {
+  document.getElementById('sync').classList.toggle('show', on);
+}
+
+function debounceSave() {
+  clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(saveState, 600);
+}
+
+function buildUI() {
+  const root = document.getElementById('root');
+  root.innerHTML = '';
+  phases.forEach(phase => {
+    const ph = document.createElement('div');
+    const hdr = document.createElement('div');
+    hdr.className = 'phase-header';
+    hdr.innerHTML = `<div class="phase-dot" style="background:${phase.color}"></div><span class="phase-label">${phase.label}</span><div class="phase-line"></div>`;
+    ph.appendChild(hdr);
+    phase.steps.forEach(step => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'card' + step.n;
+      const tasksHtml = step.tasks.map((t,i) => {
+        const tid = `s${step.n}t${i}`;
+        const done = state[tid] ? 'done' : '';
+        return `<div class="task" onclick="toggleTask('${tid}')">
+          <div class="tbox ${done}" id="box_${tid}"></div>
+          <span class="task-txt ${done}" id="txt_${tid}">${t}</span>
+        </div>`;
+      }).join('');
+      const allDone = step.tasks.every((_,i) => state[`s${step.n}t${i}`]);
+      card.innerHTML = `
+        <div class="card-header" onclick="toggleCard(${step.n})">
+          <span class="step-num">#${step.n}</span>
+          <div class="circle ${allDone?'done':''}" id="circ${step.n}">
+            <svg viewBox="0 0 10 8" fill="none"><path d="M1 4l2.5 2.5L9 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="card-body">
+            <span class="badge ${step.badge}">${step.bt}</span>
+            <div class="card-title">${step.title}</div>
+            <div class="card-sub">${step.sub}</div>
+          </div>
+          <span class="chevron" id="chev${step.n}">▼</span>
+        </div>
+        <div class="tasks" id="tasks${step.n}">${tasksHtml}</div>`;
+      ph.appendChild(card);
+    });
+    root.appendChild(ph);
+  });
+  updateProgress();
+}
+
+function toggleCard(n) {
+  const t = document.getElementById('tasks' + n);
+  const c = document.getElementById('chev' + n);
+  t.classList.toggle('open');
+  c.classList.toggle('open');
+}
+
+function toggleTask(tid) {
+  state[tid] = !state[tid];
+  const box = document.getElementById('box_' + tid);
+  const txt = document.getElementById('txt_' + tid);
+  box.classList.toggle('done', state[tid]);
+  txt.classList.toggle('done', state[tid]);
+  updateProgress();
+  debounceSave();
+}
+
+function updateProgress() {
+  let total = 0, done = 0;
+  phases.forEach(phase => phase.steps.forEach(step => {
+    step.tasks.forEach((_,i) => {
+      total++;
+      const tid = `s${step.n}t${i}`;
+      if (state[tid]) done++;
+    });
+    const allDone = step.tasks.every((_,i) => state[`s${step.n}t${i}`]);
+    const circ = document.getElementById('circ' + step.n);
+    if (circ) circ.classList.toggle('done', allDone);
+  }));
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('prog').style.width = pct + '%';
+  document.getElementById('st-done').textContent = done + ' concluídos';
+  document.getElementById('st-total').textContent = total + ' tarefas';
+  document.getElementById('st-pct').textContent = pct + '%';
+}
+
+async function init() {
+  await loadState();
+  buildUI();
+  setInterval(async () => {
+    const prev = JSON.stringify(state);
+    try {
+      const r = await fetch('https://kvdb.io/9hMSrwVsB7rPLjXmKpQN8e/' + STORAGE_KEY);
+      if (r.ok) { const d = await r.json(); if (JSON.stringify(d) !== prev) { state = d || {}; buildUI(); } }
+    } catch(e) {}
+  }, 8000);
+}
+init();
+</script>
+</body>
+</html>
